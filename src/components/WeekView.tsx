@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import {
   Clock,
   MapPin,
@@ -52,14 +52,11 @@ export const WeekView: React.FC<WeekViewProps> = ({
     { dateStr: sundayDate, name: 'Niedziela', dow: 0 },
   ]
 
-  // Mobile selected day tab (defaults to Saturday or the day currently selected)
-  const [selectedMobileDay, setMobileActiveDay] = useState<string>(() => {
-    if (days.some((d) => d.dateStr === selectedDate)) return selectedDate
-    return saturdayDate
-  })
-
-  const mobileActiveDay = days.some((d) => d.dateStr === selectedMobileDay)
-    ? selectedMobileDay
+  // Mobile selected day tab follows selectedDate when inside this weekend, otherwise today or Saturday
+  const mobileActiveDay = days.some((d) => d.dateStr === selectedDate)
+    ? selectedDate
+    : days.some((d) => d.dateStr === todayStr)
+    ? todayStr
     : saturdayDate
 
   // Group sessions by date
@@ -99,10 +96,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
               type="button"
               className={`segmented-control-item ${mobileActiveDay === d.dateStr ? 'active' : ''}`}
               style={{ flex: 1, justifyContent: 'center', padding: '8px 10px' }}
-              onClick={() => {
-                setMobileActiveDay(d.dateStr)
-                onSelectDate(d.dateStr)
-              }}
+              onClick={() => onSelectDate(d.dateStr)}
             >
               <span>{d.name}</span>
               <span

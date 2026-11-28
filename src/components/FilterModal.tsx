@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 import {
   X,
   Search,
@@ -9,13 +9,17 @@ import {
   Layers,
   MapPin,
   CheckCheck,
+  Bookmark,
+  BookmarkPlus,
+  Trash2,
 } from 'lucide-react'
-import type { FilterSettings, GroupCategory, Session } from '../types/schedule'
+import type { FilterPreset, FilterSettings, GroupCategory, Session } from '../types/schedule'
 import {
   FACULTY_METADATA,
   getCategoryMeta,
   resolveFacultyMeta,
 } from '../utils/scheduleParser'
+import { ALL_CLASS_TYPES } from '../utils/storage'
 
 interface FilterModalProps {
   isOpen: boolean
@@ -23,6 +27,39 @@ interface FilterModalProps {
   settings: FilterSettings
   onUpdateSettings: (newSettings: Partial<FilterSettings>) => void
   allSessions: Session[]
+  presets: FilterPreset[]
+  onSavePreset: (name: string) => void
+  onDeletePreset: (presetId: string) => void
+}
+
+function sameStringSet(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false
+  const setA = new Set(a)
+  return b.every((item) => setA.has(item))
+}
+
+function isPresetActive(preset: FilterPreset, settings: FilterSettings): boolean {
+  return (
+    sameStringSet(preset.selectedFaculties, settings.selectedFaculties) &&
+    sameStringSet(preset.selectedGroups, settings.selectedGroups) &&
+    sameStringSet(preset.selectedTypes, settings.selectedTypes) &&
+    preset.roomMode === settings.roomMode
+  )
+}
+
+function formatPresetSummary(preset: FilterPreset): string {
+  const facPart =
+    preset.selectedFaculties.length > 0 ? preset.selectedFaculties.join(', ') : 'Wszystkie kierunki'
+  const grpPart =
+    preset.selectedGroups.length > 0 ? preset.selectedGroups.join(', ') : 'Wszystkie grupy'
+  const extras: string[] = []
+  if (preset.selectedTypes.length < ALL_CLASS_TYPES.length) {
+    extras.push(`${preset.selectedTypes.length} typów`)
+  }
+  if (preset.roomMode === 'campus') extras.push('Kampus')
+  if (preset.roomMode === 'remote') extras.push('Zdalne')
+
+  return `${facPart}: ${grpPart}${extras.length > 0 ? ` • ${extras.join(', ')}` : ''}`
 }
 
 export const FilterModal: React.FC<FilterModalProps> = ({
@@ -31,8 +68,15 @@ export const FilterModal: React.FC<FilterModalProps> = ({
   settings,
   onUpdateSettings,
   allSessions,
+  presets,
+  onSavePreset,
+  onDeletePreset,
 }) => {
   const [facultySearch, setFacultySearch] = useState('')
+  const [newPresetName, setNewPresetName] = useState('')
+  const [presetStatus, setPresetStatus] = useState('')
+  const presetNameId = useId()
+  const presetFormHeadingId = useId()
 
   // Collect all unique faculty codes from dataset
   const availableFaculties = useMemo(() => {
@@ -117,10 +161,37 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       selectedFaculties: [],
       selectedSemesters: [],
       selectedGroups: [],
-      selectedTypes: ['lecture', 'lab', 'project', 'exercise', 'seminar', 'language', 'other'],
+      selectedTypes: [...ALL_CLASS_TYPES],
       roomMode: 'all',
       searchQuery: '',
     })
+  }
+
+  const handleApplyPreset = (preset: FilterPreset) => {
+    onUpdateSettings({
+      selectedFaculties: [...preset.selectedFaculties],
+      selectedGroups: [...preset.selectedGroups],
+      selectedTypes: [...preset.selectedTypes],
+      roomMode: preset.roomMode,
+    })
+    setPresetStatus(`Zastosowano preset „${preset.name}”`)
+    setTimeout(() => setPresetStatus(''), 2200)
+  }
+
+  const handleSavePresetSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const trimmed = newPresetName.trim()
+    if (!trimmed) return
+    onSavePreset(trimmed)
+    setNewPresetName('')
+    setPresetStatus(`Zapisano preset „${trimmed}”`)
+    setTimeout(() => setPresetStatus(''), 2500)
+  }
+
+  const handleDeleteCustomPreset = (preset: FilterPreset) => {
+    onDeletePreset(preset.id)
+    setPresetStatus(`Usunięto preset „${preset.name}”`)
+    setTimeout(() => setPresetStatus(''), 2200)
   }
 
   // Filtered faculties by search text
@@ -236,6 +307,214 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             gap: '20px',
           }}
         >
+          {/* 0. Presety filtrów (Filter Presets) */}
+          <div
+            style={{
+              padding: '14px',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-card-secondary)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div
+                id={presetFormHeadingId}
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <Bookmark size={15} color="var(--apple-blue)" />
+                <span>Presety filtrów ({presets.length})</span>
+              </div>
+
+              <div
+                role="status"
+                aria-live="polite"
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--apple-green)',
+                }}
+              >
+                {presetStatus}
+              </div>
+            </div>
+
+            {/* Saved Presets List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {presets.map((preset) => {
+                const active = isPresetActive(preset, settings)
+                return (
+                  <div
+                    key={preset.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: active ? 'rgba(0, 122, 255, 0.12)' : 'var(--bg-card)',
+                      border: `1px solid ${active ? 'var(--apple-blue)' : 'var(--border-subtle)'}`,
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleApplyPreset(preset)}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        textAlign: 'left',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            color: active ? 'var(--apple-blue)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {preset.name}
+                        </span>
+                        {preset.isDefault && (
+                          <span
+                            className="apple-badge"
+                            style={{
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-secondary)',
+                              fontSize: '10px',
+                              padding: '1px 6px',
+                            }}
+                          >
+                            Domyślny
+                          </span>
+                        )}
+                        {active && (
+                          <span
+                            className="apple-badge"
+                            style={{
+                              backgroundColor: 'var(--apple-blue)',
+                              color: '#FFFFFF',
+                              fontSize: '10px',
+                              padding: '1px 6px',
+                            }}
+                          >
+                            <Check size={10} strokeWidth={3} />
+                            <span>Aktywny</span>
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          color: 'var(--text-secondary)',
+                          fontFamily: 'var(--font-mono)',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        [{formatPresetSummary(preset)}]
+                      </span>
+                    </button>
+
+                    {!preset.isDefault && (
+                      <button
+                        type="button"
+                        className="apple-btn-icon"
+                        onClick={() => handleDeleteCustomPreset(preset)}
+                        title={`Usuń preset „${preset.name}”`}
+                        style={{
+                          width: '30px',
+                          height: '30px',
+                          color: 'var(--apple-red)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Save Current Filters as a New Preset */}
+            <form
+              onSubmit={handleSavePresetSubmit}
+              aria-labelledby={presetFormHeadingId}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                paddingTop: '6px',
+                borderTop: '1px solid var(--border-subtle)',
+              }}
+            >
+              <label
+                htmlFor={presetNameId}
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                Zapisz bieżący wybór filtrów jako nowy preset
+              </label>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  id={presetNameId}
+                  name="presetName"
+                  type="text"
+                  required
+                  value={newPresetName}
+                  onChange={(e) => setNewPresetName(e.target.value)}
+                  placeholder="Np. Moja grupa, Semestr 4, Tylko zdalne..."
+                  maxLength={50}
+                  style={{
+                    flex: '1 1 180px',
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-strong)',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                    fontSize: 'max(1rem, 1em)',
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="apple-btn apple-btn-primary"
+                  style={{
+                    padding: '8px 14px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}
+                >
+                  <BookmarkPlus size={15} />
+                  <span>Zapisz preset</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
           {/* 1. Global Text Search */}
           <div>
             <label

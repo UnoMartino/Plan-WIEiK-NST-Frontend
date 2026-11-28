@@ -23,6 +23,7 @@ interface NavigationToolbarProps {
   zjazdy: WeekendZjazd[]
   currentWeekend: WeekendZjazd | undefined
   periodSessions: Session[]
+  nonEmptyDates: string[]
 }
 
 export const NavigationToolbar: React.FC<NavigationToolbarProps> = ({
@@ -31,13 +32,33 @@ export const NavigationToolbar: React.FC<NavigationToolbarProps> = ({
   zjazdy,
   currentWeekend,
   periodSessions,
+  nonEmptyDates,
 }) => {
   const [showZjazdPicker, setShowZjazdPicker] = useState(false)
   const currentDate = new Date(settings.selectedDate + 'T00:00:00')
 
+  // In Day view, locate the nearest previous and next non-empty dates (skipping empty days)
+  let prevNonEmptyDate: string | undefined
+  for (let i = nonEmptyDates.length - 1; i >= 0; i--) {
+    if (nonEmptyDates[i] < settings.selectedDate) {
+      prevNonEmptyDate = nonEmptyDates[i]
+      break
+    }
+  }
+  const nextNonEmptyDate = nonEmptyDates.find((d) => d > settings.selectedDate)
+
+  const isPrevDisabled =
+    settings.viewMode === 'day' && nonEmptyDates.length > 0 && !prevNonEmptyDate
+  const isNextDisabled =
+    settings.viewMode === 'day' && nonEmptyDates.length > 0 && !nextNonEmptyDate
+
   const handlePrev = () => {
     if (settings.viewMode === 'day') {
-      onUpdateSettings({ selectedDate: addDays(settings.selectedDate, -1) })
+      if (prevNonEmptyDate) {
+        onUpdateSettings({ selectedDate: prevNonEmptyDate })
+      } else if (nonEmptyDates.length === 0) {
+        onUpdateSettings({ selectedDate: addDays(settings.selectedDate, -1) })
+      }
     } else if (settings.viewMode === 'week') {
       const curZjazd = currentWeekend || getNearestWeekend(settings.selectedDate, zjazdy)
       if (curZjazd) {
@@ -65,7 +86,11 @@ export const NavigationToolbar: React.FC<NavigationToolbarProps> = ({
 
   const handleNext = () => {
     if (settings.viewMode === 'day') {
-      onUpdateSettings({ selectedDate: addDays(settings.selectedDate, 1) })
+      if (nextNonEmptyDate) {
+        onUpdateSettings({ selectedDate: nextNonEmptyDate })
+      } else if (nonEmptyDates.length === 0) {
+        onUpdateSettings({ selectedDate: addDays(settings.selectedDate, 1) })
+      }
     } else if (settings.viewMode === 'week') {
       const curZjazd = currentWeekend || getNearestWeekend(settings.selectedDate, zjazdy)
       if (curZjazd) {
@@ -92,13 +117,7 @@ export const NavigationToolbar: React.FC<NavigationToolbarProps> = ({
   }
 
   const handleToday = () => {
-    const todayStr = getTodayString()
-    const nearest = getNearestWeekend(todayStr, zjazdy)
-    if (nearest) {
-      onUpdateSettings({ selectedDate: nearest.saturdayDate })
-    } else {
-      onUpdateSettings({ selectedDate: todayStr })
-    }
+    onUpdateSettings({ selectedDate: getTodayString() })
   }
 
   const handleSelectZjazd = (zjazd: WeekendZjazd) => {
@@ -147,7 +166,9 @@ export const NavigationToolbar: React.FC<NavigationToolbarProps> = ({
               type="button"
               className="apple-btn nav-btn-item"
               onClick={handlePrev}
-              title="Poprzedni"
+              disabled={isPrevDisabled}
+              style={{ opacity: isPrevDisabled ? 0.4 : 1, cursor: isPrevDisabled ? 'not-allowed' : 'pointer' }}
+              title={isPrevDisabled ? 'Brak wcześniejszych dni z zajęciami' : 'Poprzedni'}
             >
               <ChevronLeft size={16} />
               <span className="hide-on-mobile">Wstecz</span>
@@ -166,7 +187,9 @@ export const NavigationToolbar: React.FC<NavigationToolbarProps> = ({
               type="button"
               className="apple-btn nav-btn-item"
               onClick={handleNext}
-              title="Dalej"
+              disabled={isNextDisabled}
+              style={{ opacity: isNextDisabled ? 0.4 : 1, cursor: isNextDisabled ? 'not-allowed' : 'pointer' }}
+              title={isNextDisabled ? 'Brak późniejszych dni z zajęciami' : 'Dalej'}
             >
               <span className="hide-on-mobile">Dalej</span>
               <ChevronRight size={16} />

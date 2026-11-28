@@ -72,6 +72,16 @@ export interface FilterSettings {
   selectedDate: string
 }
 
+export interface FilterPreset {
+  id: string
+  name: string
+  selectedFaculties: string[]
+  selectedGroups: string[]
+  selectedTypes: GroupCategory[]
+  roomMode: 'all' | 'campus' | 'remote'
+  isDefault?: boolean
+}
+
 export interface FacultyMeta {
   code: string
   name: string

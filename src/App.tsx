@@ -1,5 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import type { FilterSettings, NoteScope, RawScheduleItem, ScheduleNotes, Session } from './types/schedule'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  FilterPreset,
+  FilterSettings,
+  NoteScope,
+  RawScheduleItem,
+  ScheduleNotes,
+  Session,
+} from './types/schedule'
 import {
   buildWeekendZjazdy,
   parseScheduleData,
@@ -8,9 +15,12 @@ import {
 import {
   getNotesForSession,
   loadStoredNotes,
+  loadStoredPresets,
   loadStoredSettings,
+  saveStoredPresets,
   saveStoredSettings,
 } from './utils/storage'
+import { getTodayString } from './utils/dateUtils'
 import { fetchPlanData } from './services/planApi'
 import { fetchServerNotes, updateServerNote } from './services/notesApi'
 import { Header } from './components/Header'
@@ -24,9 +34,11 @@ import { SyncInfoModal } from './components/SyncInfoModal'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 
 export const App: React.FC = () => {
-  // Load persistent settings and notes from LocalStorage
+  // Load persistent settings, presets, and notes from LocalStorage
   const [settings, setSettings] = useState<FilterSettings>(() => loadStoredSettings())
+  const [presets, setPresets] = useState<FilterPreset[]>(() => loadStoredPresets())
   const [notes, setNotes] = useState<ScheduleNotes>(() => loadStoredNotes())
+  const lastCheckedDateRef = useRef<string>(getTodayString())
   const [rawItems, setRawItems] = useState<RawScheduleItem[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
@@ -55,6 +67,42 @@ export const App: React.FC = () => {
     const key = scope === 'session' ? session.id : session.subject.trim()
     const updatedNotes = await updateServerNote(scope, key, text)
     setNotes(updatedNotes)
+  }
+
+  // Save current active filters as a reusable preset
+  const handleSavePreset = (name: string) => {
+    const cleanName = name.trim()
+    if (!cleanName) return
+
+    setPresets((prev) => {
+      const existingIdx = prev.findIndex(
+        (p) => !p.isDefault && p.name.toLowerCase() === cleanName.toLowerCase()
+      )
+      const presetData: FilterPreset = {
+        id: existingIdx >= 0 ? prev[existingIdx].id : `preset-${Date.now()}`,
+        name: cleanName,
+        selectedFaculties: [...settings.selectedFaculties],
+        selectedGroups: [...settings.selectedGroups],
+        selectedTypes: [...settings.selectedTypes],
+        roomMode: settings.roomMode,
+        isDefault: false,
+      }
+
+      const next =
+        existingIdx >= 0
+          ? prev.map((p, i) => (i === existingIdx ? presetData : p))
+          : [...prev, presetData]
+      saveStoredPresets(next)
+      return next
+    })
+  }
+
+  const handleDeletePreset = (presetId: string) => {
+    setPresets((prev) => {
+      const next = prev.filter((p) => p.isDefault || p.id !== presetId)
+      saveStoredPresets(next)
+      return next
+    })
   }
 
   // Manage Device Theme (Auto / Light / Dark)
@@ -127,13 +175,31 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadSchedule(false)
 
+    const syncDateIfDayChanged = () => {
+      const currentToday = getTodayString()
+      if (currentToday !== lastCheckedDateRef.current) {
+        lastCheckedDateRef.current = currentToday
+        setSettings((prev) => {
+          const updated = { ...prev, selectedDate: currentToday }
+          saveStoredSettings(updated)
+          return updated
+        })
+      }
+    }
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
+        syncDateIfDayChanged()
         fetchServerNotes().then(setNotes)
       }
     }
+
+    window.addEventListener('focus', syncDateIfDayChanged)
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      window.removeEventListener('focus', syncDateIfDayChanged)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
   }, [])
 
   // Parse raw items to flat sessions
@@ -193,6 +259,13 @@ export const App: React.FC = () => {
       return true
     })
   }, [allSessions, settings, notes])
+
+  // Sorted list of dates that have at least one filtered session (for skipping empty days in Day view)
+  const nonEmptyDates = useMemo(() => {
+    const dateSet = new Set<string>()
+    filteredSessions.forEach((s) => dateSet.add(s.startDate))
+    return Array.from(dateSet).sort()
+  }, [filteredSessions])
 
   // Find current weekend zjazd based on selected date
   const currentWeekend = useMemo(() => {
@@ -265,6 +338,7 @@ export const App: React.FC = () => {
           zjazdy={zjazdy}
           currentWeekend={currentWeekend}
           periodSessions={periodSessions}
+          nonEmptyDates={nonEmptyDates}
         />
 
 
@@ -331,7 +405,10 @@ export const App: React.FC = () => {
                 sessions={filteredSessions.filter((s) => s.startDate === settings.selectedDate)}
                 onSelectSession={(s) => setSelectedSession(s)}
                 onJumpToNearestZjazd={() => {
-                  if (nearestZjazd) {
+                  const nextClassDay = nonEmptyDates.find((d) => d >= settings.selectedDate)
+                  if (nextClassDay) {
+                    handleUpdateSettings({ selectedDate: nextClassDay })
+                  } else if (nearestZjazd) {
                     handleUpdateSettings({ selectedDate: nearestZjazd.saturdayDate })
                   }
                 }}
@@ -373,6 +450,9 @@ export const App: React.FC = () => {
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
         allSessions={allSessions}
+        presets={presets}
+        onSavePreset={handleSavePreset}
+        onDeletePreset={handleDeletePreset}
       />
 
       {/* Session Details Modal */}

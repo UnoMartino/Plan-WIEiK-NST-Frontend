@@ -218,10 +218,10 @@ export const Header: React.FC<HeaderProps> = ({
           backdrop-filter: var(--blur-nav);
           -webkit-backdrop-filter: var(--blur-nav);
           border-bottom: 1px solid var(--border-subtle);
-          padding: 10px 16px;
-          padding-top: max(10px, env(safe-area-inset-top, 10px));
-          padding-left: max(16px, env(safe-area-inset-left, 16px));
-          padding-right: max(16px, env(safe-area-inset-right, 16px));
+          padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+          padding-bottom: 10px;
+          padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
+          padding-right: calc(env(safe-area-inset-right, 0px) + 16px);
           transition: background-color 0.2s ease, border-color 0.2s ease;
         }
         .header-container {
@@ -304,10 +304,10 @@ export const Header: React.FC<HeaderProps> = ({
 
         @media (max-width: 820px) {
           .apple-header {
-            padding: 8px 12px;
-            padding-top: max(8px, env(safe-area-inset-top, 8px));
-            padding-left: max(12px, env(safe-area-inset-left, 12px));
-            padding-right: max(12px, env(safe-area-inset-right, 12px));
+            padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+            padding-bottom: 8px;
+            padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+            padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
           }
           .header-container {
             flex-direction: column;

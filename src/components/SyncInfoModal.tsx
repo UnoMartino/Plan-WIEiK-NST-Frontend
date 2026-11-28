@@ -51,18 +51,8 @@ export const SyncInfoModal: React.FC<SyncInfoModalProps> = ({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 110,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        backgroundColor: 'var(--bg-modal-overlay)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-      }}
+      className="modal-overlay-safe"
+      style={{ zIndex: 110 }}
       onClick={onClose}
     >
       <div
@@ -70,9 +60,10 @@ export const SyncInfoModal: React.FC<SyncInfoModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '560px',
+          maxHeight: '100%',
           backgroundColor: 'var(--bg-card)',
           borderRadius: 'var(--radius-lg)',
-          overflow: 'hidden',
+          overflowY: 'auto',
           boxShadow: 'var(--shadow-lg)',
         }}
         onClick={(e) => e.stopPropagation()}

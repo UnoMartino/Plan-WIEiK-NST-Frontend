@@ -330,7 +330,14 @@ export const App: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, paddingBottom: '40px' }}>
+      <main
+        style={{
+          flex: 1,
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+          paddingBottom: 'calc(40px + env(safe-area-inset-bottom, 0px))',
+        }}
+      >
         {/* Navigation Toolbar (Wstecz, Dzisiaj, Dalej, Date & Zjazd jump) */}
         <NavigationToolbar
           settings={settings}

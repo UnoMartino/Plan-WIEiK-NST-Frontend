@@ -215,25 +215,16 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        backgroundColor: 'var(--bg-modal-overlay)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-      }}
+      className="modal-overlay-safe"
+      style={{ zIndex: 100 }}
+      onClick={onClose}
     >
       <div
         className="apple-card animate-scale-up"
         style={{
           width: '100%',
           maxWidth: '680px',
-          maxHeight: '90vh',
+          maxHeight: '100%',
           display: 'flex',
           flexDirection: 'column',
           backgroundColor: 'var(--bg-card)',
@@ -241,6 +232,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
           overflow: 'hidden',
           boxShadow: 'var(--shadow-lg)',
         }}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
